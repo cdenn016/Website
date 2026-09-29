@@ -34,7 +34,7 @@ ROOT = Path(__file__).resolve().parent
 POSTS = ROOT / "posts"
 DIST = ROOT / "dist"          # the deployable site; nothing outside it is public
 OUT = DIST / "blog"
-SOURCE_ONLY = {"build.py", "publish.bat", "requirements.txt", "posts", "dist", ".git", ".gitignore", "README.md"}
+SOURCE_ONLY = {"build.py", "publish.bat", "requirements.txt", "wrangler.jsonc", "posts", "dist", ".git", ".gitignore", "README.md"}
 SITE = "https://physicsdojo.com"
 AUTHOR = "RC Dennis"
 
