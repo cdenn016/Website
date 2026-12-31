@@ -34,7 +34,7 @@ ROOT = Path(__file__).resolve().parent
 POSTS = ROOT / "posts"
 DIST = ROOT / "dist"          # the deployable site; nothing outside it is public
 OUT = DIST / "blog"
-SOURCE_ONLY = {"build.py", "publish.bat", "requirements.txt", "wrangler.jsonc", "posts", "dist", ".git", ".gitignore", "README.md"}
+SOURCE_ONLY = {"build.py", "publish.bat", "requirements.txt", "wrangler.jsonc", "posts", "dist", ".git", ".gitignore", "README.md", "photo.jpg", ".wrangler", "httpswww.preprints.orgmanuscript202505.1773.txt"}
 SITE = "https://physicsdojo.com"
 AUTHOR = "RC Dennis"
 
@@ -51,7 +51,7 @@ HEAD = """<!DOCTYPE html>
 <meta property="og:title" content="{title}">
 <meta property="og:description" content="{desc}">
 <meta property="og:url" content="{url}">
-<meta property="og:image" content="{site}/photo.jpg">
+<meta property="og:image" content="{site}/Physicsguy.png">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>∑</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -76,7 +76,7 @@ pre{{background:#efece3;padding:12px;border-radius:3px;overflow-x:auto;font-size
 pre code{{background:none;padding:0}}
 table{{border-collapse:collapse;margin:0 0 16px}}
 th,td{{border:1px solid #ccc;padding:4px 10px}}
-.katex-display{{overflow-x:auto;overflow-y:hidden}}
+.katex-display{{overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;padding:2px 0}}
 .small{{color:#777;font-size:17px}}
 .posts{{list-style:none;padding:0}}
 .posts li{{margin-bottom:22px}}
@@ -115,21 +115,30 @@ class Post:
     def __init__(self, path: Path):
         text = path.read_text(encoding="utf-8")
         m = re.match(r"---\s*\n(.*?)\n---\s*\n(.*)", text, re.S)
-        if not m:
-            raise SystemExit(f"{path.name}: missing '---' YAML header")
-        meta = yaml.safe_load(m.group(1)) or {}
-        self.body_md = m.group(2)
-        self.title = str(meta.get("title") or path.stem)
+        meta = (yaml.safe_load(m.group(1)) or {}) if m else {}
+        self.body_md = m.group(2) if m else text
+        title = meta.get("title")
+        if not title:                          # no header: use a leading "# Heading", else the filename
+            h = re.match(r"\s*#\s+(.+?)\s*\n", self.body_md)
+            if h:
+                title, self.body_md = h.group(1), self.body_md[h.end():]
+            else:
+                title = re.sub(r"^\d{4}-\d{2}-\d{2}-?", "", path.stem).replace("-", " ").strip() or path.stem
+        self.title = str(title)
         d = meta.get("date")
+        fd = re.match(r"(\d{4}-\d{2}-\d{2})", path.stem)
+        if d is None:                          # no date: filename prefix, else file creation date
+            d = fd.group(1) if fd else dt.date.fromtimestamp(path.stat().st_ctime)
         self.date = d if isinstance(d, dt.date) else dt.date.fromisoformat(str(d))
         self.summary = str(meta.get("summary") or "").strip()
         self.draft = bool(meta.get("draft", False))
-        self.slug = re.sub(r"^\d{4}-\d{2}-\d{2}-", "", path.stem)
+        stem = re.sub(r"^\d{4}-\d{2}-\d{2}-", "", path.stem)
+        self.slug = re.sub(r"[^a-z0-9]+", "-", stem.lower()).strip("-") or "post"
         self.url = f"{SITE}/blog/{self.slug}.html"
         self.has_math = bool(MATH_RE.search(CODE_RE.sub("", self.body_md)))
         self.html = render_markdown(self.body_md)
         if not self.summary:
-            plain = re.sub(r"<[^>]+>", "", self.html)
+            plain = re.sub(r"\\\[.*?\\\]|\\\(.*?\\\)", "", re.sub(r"<[^>]+>", "", self.html), flags=re.S)
             self.summary = html.unescape(plain).strip().replace("\n", " ")[:200]
 
     @property
@@ -247,7 +256,7 @@ def build() -> None:
         encoding="utf-8",
     )
 
-    urls = [f"{SITE}/", f"{SITE}/notes.html", f"{SITE}/blog/"] + [p.url for p in posts]
+    urls = [f"{SITE}/", f"{SITE}/notes",f"{SITE}/blog/"] + [p.url for p in posts]
     lastmod = {p.url: p.date.isoformat() for p in posts}
     (DIST / "sitemap.xml").write_text(
         '<?xml version="1.0" encoding="UTF-8"?>\n'
